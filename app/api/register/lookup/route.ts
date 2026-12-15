@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { lookupSchema } from '@/lib/validation/registration';
 import { checkDuplicateRegistration } from '@/lib/googleSheets';
+import { generateUpiQrDataUrl } from '@/lib/generateUpiQr';
+
+const EVENT_FEE_INR = 100;
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,11 +21,26 @@ export async function POST(request: NextRequest) {
     const check = await checkDuplicateRegistration(eventId, email);
 
     if (check.isDuplicate) {
+      let qrDataUrl = '';
+      if (check.registrationId) {
+        try {
+          qrDataUrl = await generateUpiQrDataUrl({
+            amount: EVENT_FEE_INR,
+            transactionRef: check.registrationId,
+            note: `ISTE Reg ${check.registrationId.slice(0, 8)}`,
+          });
+        } catch (qrErr) {
+          console.error('[Lookup QR Generation Error]:', qrErr);
+        }
+      }
+
       return NextResponse.json({
         found: true,
         registrationId: check.registrationId,
         paymentStatus: check.paymentStatus,
         fullName: check.fullName,
+        qrDataUrl,
+        amount: EVENT_FEE_INR,
       });
     }
 

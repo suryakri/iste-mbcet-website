@@ -8,7 +8,7 @@ export const registrationSchema = z.object({
   email: z
     .string()
     .trim()
-    .lowercase()
+    .toLowerCase()
     .email('Please enter a valid email address.'),
   phone: z
     .string()
@@ -50,7 +50,7 @@ export const lookupSchema = z.object({
   email: z
     .string()
     .trim()
-    .lowercase()
+    .toLowerCase()
     .email('Please enter a valid email address.'),
   eventId: z
     .string()

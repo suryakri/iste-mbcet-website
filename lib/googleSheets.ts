@@ -120,6 +120,60 @@ function getSheetsClient() {
 }
 
 /**
+ * Colors an entire row (A:L) in the "Registrations" tab red (incomplete) or green (completed/confirmed).
+ */
+async function colorRegistrationRow(
+  sheets: any,
+  spreadsheetId: string,
+  oneBasedRowIndex: number,
+  isCompleted: boolean
+) {
+  try {
+    if (!oneBasedRowIndex || oneBasedRowIndex < 2) return;
+    const meta = await sheets.spreadsheets.get({
+      spreadsheetId,
+      fields: 'sheets.properties',
+    });
+    const regSheet = meta.data.sheets?.find(
+      (s: any) => s.properties?.title === 'Registrations'
+    );
+    const sheetId = regSheet?.properties?.sheetId;
+    if (sheetId === undefined) return;
+
+    const backgroundColor = isCompleted
+      ? { red: 0.85, green: 0.96, blue: 0.87 } // soft green
+      : { red: 0.99, green: 0.87, blue: 0.87 }; // soft red
+
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [
+          {
+            repeatCell: {
+              range: {
+                sheetId,
+                startRowIndex: oneBasedRowIndex - 1,
+                endRowIndex: oneBasedRowIndex,
+                startColumnIndex: 0,
+                endColumnIndex: 12,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor,
+                },
+              },
+              fields: 'userEnteredFormat.backgroundColor',
+            },
+          },
+        ],
+      },
+    });
+  } catch (err: any) {
+    console.warn('[Google Sheets] Warning coloring row:', err?.message || err);
+  }
+}
+
+/**
  * Ensures header row A1:L1 in Google Sheets matches EXPECTED_HEADERS.
  */
 async function ensureSheetHeaders(sheets: any, spreadsheetId: string) {
@@ -242,7 +296,7 @@ export async function appendRegistrationRow(data: RegistrationData): Promise<voi
 
   try {
     await ensureSheetHeaders(sheets, spreadsheetId);
-    await sheets.spreadsheets.values.append({
+    const appendRes = await sheets.spreadsheets.values.append({
       spreadsheetId,
       range,
       valueInputOption: 'USER_ENTERED',
@@ -250,6 +304,14 @@ export async function appendRegistrationRow(data: RegistrationData): Promise<voi
         values: [rowValues],
       },
     });
+    const updatedRange = appendRes.data?.updates?.updatedRange || '';
+    const match = updatedRange.match(/![A-Z]+(\d+):/);
+    if (match) {
+      const rowNum = parseInt(match[1], 10);
+      const isCompleted =
+        rowItem.paymentStatus === 'Completed' || rowItem.paymentStatus === 'Confirmed';
+      await colorRegistrationRow(sheets, spreadsheetId, rowNum, isCompleted);
+    }
     console.log(`[Google Sheets] Successfully appended row for ${rowItem.email} to spreadsheet ${spreadsheetId}`);
   } catch (error: any) {
     console.error('SHEETS WRITE ERROR:', error?.stack || error);
@@ -311,6 +373,12 @@ export async function updatePaymentReference(
           values: [[status, utrNumber]],
         },
       });
+      await colorRegistrationRow(
+        sheets,
+        spreadsheetId,
+        targetRowIndex,
+        status === 'Completed' || status === 'Confirmed'
+      );
       console.log(`[Google Sheets] Updated PaymentStatus to ${status} for ${registrationId}`);
       return true;
     }
@@ -397,6 +465,7 @@ export async function verifyPaymentStatus(registrationId: string): Promise<boole
           values: [['Confirmed']],
         },
       });
+      await colorRegistrationRow(sheets, spreadsheetId, targetRowIndex, true);
       return true;
     }
   } catch (err: any) {

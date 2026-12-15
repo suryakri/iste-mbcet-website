@@ -141,6 +141,7 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Flow step management ('form' | 'payment' | 'lookup')
@@ -238,6 +239,7 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
     }
     setFormData((prev) => ({ ...prev, [name]: nextVal }));
     if (apiError) setApiError(null);
+    if (submitError) setSubmitError(null);
   };
 
   const handleBlur = (field: string) => {
@@ -269,6 +271,7 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
 
     setIsSubmitting(true);
     setApiError(null);
+    setSubmitError(null);
 
     const newRefId = generateReferenceId();
 
@@ -308,7 +311,9 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
       setStep('payment');
       showToast('Form submitted! Now complete your compulsory payment screenshot upload.');
     } catch (err: any) {
-      showToast(err.message || 'Submission failed — please try again in a moment.');
+      const msg = err.message || 'Submission failed — please try again in a moment.';
+      setSubmitError(msg);
+      showToast(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -416,8 +421,10 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
           paymentStatus: result.paymentStatus || 'Incomplete',
         });
 
-        if (result.paymentStatus === 'Incomplete') {
+        if (result.paymentStatus === 'Incomplete' || result.paymentStatus === 'Pending') {
           setReferenceId(result.registrationId || result.reference_id || '');
+          if (result.qrDataUrl) setQrDataUrl(result.qrDataUrl);
+          if (result.amount) setPaymentAmount(result.amount);
           setFormData((prev) => ({ ...prev, email: lookupEmail.trim(), fullName: result.fullName || prev.fullName }));
         }
       } else {
@@ -462,7 +469,7 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
 
       {/* Toast Banner */}
       {toastMessage && (
-        <div className="fixed top-6 right-20 z-50 bg-[#1A1814] dark:bg-[#FAF5E9] text-[#FAF5E9] dark:text-[#1A1814] border border-[#2B261F] px-5 py-3.5 rounded-[12px] text-xs font-semibold shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300 max-w-sm font-sans">
+        <div className="fixed top-6 right-20 z-[9999] bg-[#1A1814] dark:bg-[#FAF5E9] text-[#FAF5E9] dark:text-[#1A1814] border border-[#2B261F] px-5 py-3.5 rounded-[12px] text-xs font-semibold shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300 max-w-sm font-sans">
           <span>{toastMessage}</span>
           <button onClick={() => setToastMessage(null)} className="opacity-70 hover:opacity-100">
             <X className="w-3.5 h-3.5" />
@@ -573,7 +580,7 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
                       </span>
                     </p>
 
-                    {lookupResult.paymentStatus === 'Incomplete' && (
+                    {(lookupResult.paymentStatus === 'Incomplete' || lookupResult.paymentStatus === 'Pending') && (
                       <button
                         onClick={() => setStep('payment')}
                         className="w-full mt-2 py-2.5 bg-[#144820] dark:bg-[#2D5A38] text-white font-bold rounded-xl text-xs uppercase tracking-wider hover:opacity-90 transition-all flex items-center justify-center gap-2"
@@ -1007,7 +1014,16 @@ export default function RegistrationForm({ slug }: RegistrationFormProps) {
             </section>
 
             {/* Submit Button */}
-            <div className="pt-4">
+            <div className="pt-4 space-y-4">
+              {submitError && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-[14px] bg-[#FDE8E8] dark:bg-[#3A1717] border border-[#F8B4B4] dark:border-[#7F1D1D] text-[#9B1C1C] dark:text-[#FCA5A5] text-sm font-semibold flex items-center gap-2.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
               <button
                 type="submit"
                 data-testid="submit-registration-button"

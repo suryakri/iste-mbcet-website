@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
       yearOfStudy: data.yearOfStudy,
       classGroup: data.classGroup,
       isteId: data.isteId || '',
-      paymentStatus: 'Pending',
+      paymentStatus: 'Incomplete',
       paymentRef: registrationId,
     });
 
