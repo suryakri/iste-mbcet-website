@@ -1,0 +1,5 @@
+{
+  "ignore": ["scripts"],
+  "reportMissingImports": "none",
+  "reportMissingModuleSource": "none"
+}
